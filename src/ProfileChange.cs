@@ -18,7 +18,10 @@ internal sealed class ProfileChange
     /// <summary>Mods that are on before and after stand in another order.</summary>
     public bool OtherOrder;
 
-    public bool ChangesNothing => SwitchOn.Count + SwitchOff.Count + Unknown.Count + NotInstalled.Count == 0 && !OtherOrder;
+    /// <summary>The game cannot reliably apply a folder name shared by two installed mods.</summary>
+    public string AmbiguousFolder;
+
+    public bool ChangesNothing => AmbiguousFolder == null && SwitchOn.Count + SwitchOff.Count + Unknown.Count + NotInstalled.Count == 0 && !OtherOrder;
 
     public static ProfileChange Of(IList<(string Dir, bool On, ulong Id)> profile, IList<ModEntry> mods)
     {
@@ -28,7 +31,17 @@ internal sealed class ProfileChange
         foreach ((string dir, bool on, ulong id) in profile)
         {
             // By item first, then by folder name, as the game finds it.
-            ModEntry mod = (id != 0 ? mods.FirstOrDefault(m => m.SteamId == id) : null) ?? mods.FirstOrDefault(m => dir.Length > 0 && Path.GetFileName(m.Folder) == dir);
+            ModEntry mod = id != 0 ? mods.FirstOrDefault(m => m.SteamId == id) : null;
+            if (mod == null && dir.Length > 0)
+            {
+                List<ModEntry> matches = mods.Where(m => Path.GetFileName(m.Folder) == dir).Take(2).ToList();
+                if (matches.Count > 1)
+                {
+                    change.AmbiguousFolder = dir;
+                    return change;
+                }
+                mod = matches.FirstOrDefault();
+            }
             if (mod == null)
             {
                 if (on)

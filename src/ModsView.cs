@@ -138,7 +138,13 @@ internal sealed partial class ModsView
     private void Load(string profile)
     {
         ProfileChange change = data.Change(profile);
-        if (change.ChangesNothing)
+        if (change.AmbiguousFolder != null)
+        {
+            ShowCard($"LOAD PROFILE {profile}", ModsLook.Text(
+                $"Two installed mods have the folder name '{change.AmbiguousFolder}'. The game could switch the wrong one on or off. The list is unchanged. Set the ticks and order by hand.",
+                look.Normal, 15, wrap: true), ("OK", null));
+        }
+        else if (change.ChangesNothing)
             LoadNow(profile, change);
         else
             ShowChange(profile, change);
